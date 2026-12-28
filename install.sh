@@ -28,13 +28,6 @@ Options:
   --no-apt      Do not attempt to install system packages via apt
   --uninstall   Remove an existing installation and exit
   -h, --help    Show this help
-
-What it does:
-  1. copies robotctl + dashboard_modern.py to /usr/local/lib/robotctl
-  2. creates the /usr/local/bin/robotctl symlink
-  3. verifies python3, pyyaml, PyQt6, ROS 2
-  4. apt-installs missing python deps (unless --no-apt)
-  5. warns about ~/.local/bin shadowing and PATH issues
 HELP
       exit 0
       ;;
@@ -60,8 +53,14 @@ fi
 # ---------- uninstall path ----------
 if [[ $UNINSTALL -eq 1 ]]; then
   c_section "Uninstalling robotctl"
-  rm -rf "$INSTALL_DIR" && c_ok "removed $INSTALL_DIR"
-  rm -f  "$BIN_DIR/$ROBOTCTL_NAME" && c_ok "removed $BIN_DIR/$ROBOTCTL_NAME"
+  if [[ -d "$INSTALL_DIR" ]]; then
+    rm -rf "$INSTALL_DIR"
+    c_ok "removed $INSTALL_DIR"
+  fi
+  if [[ -e "$BIN_DIR/$ROBOTCTL_NAME" ]]; then
+    rm -f "$BIN_DIR/$ROBOTCTL_NAME"
+    c_ok "removed $BIN_DIR/$ROBOTCTL_NAME"
+  fi
   c_info "user config left intact at ~/.config/robotctl"
   exit 0
 fi
@@ -87,7 +86,6 @@ fi
 c_section "2. System"
 
 if [[ -f /etc/os-release ]]; then
-  # shellcheck disable=SC1091
   . /etc/os-release
   echo "  OS: ${PRETTY_NAME:-unknown}"
   case "${ID:-}-${VERSION_ID:-}" in
@@ -178,8 +176,13 @@ if python3 -c "import yaml" 2>/dev/null; then
   c_ok "pyyaml"
 else
   c_warn "pyyaml missing — attempting apt install"
-  if apt_install python3-yaml && python3 -c "import yaml" 2>/dev/null; then
-    c_ok "pyyaml (installed)"
+  if apt_install python3-yaml; then
+    if python3 -c "import yaml" 2>/dev/null; then
+      c_ok "pyyaml (installed)"
+    else
+      c_err "pyyaml still missing"
+      FAILED=$((FAILED+1))
+    fi
   else
     c_err "pyyaml still missing"
     c_info "run: sudo apt install python3-yaml"
@@ -192,8 +195,13 @@ if python3 -c "from PyQt6.QtWidgets import QApplication" 2>/dev/null; then
   c_ok "PyQt6"
 else
   c_warn "PyQt6 missing — attempting apt install"
-  if apt_install python3-pyqt6 && python3 -c "from PyQt6.QtWidgets import QApplication" 2>/dev/null; then
-    c_ok "PyQt6 (installed)"
+  if apt_install python3-pyqt6; then
+    if python3 -c "from PyQt6.QtWidgets import QApplication" 2>/dev/null; then
+      c_ok "PyQt6 (installed)"
+    else
+      c_err "PyQt6 still missing"
+      FAILED=$((FAILED+1))
+    fi
   else
     c_err "PyQt6 still missing"
     c_info "run: sudo apt install python3-pyqt6"
@@ -201,7 +209,7 @@ else
   fi
 fi
 
-# xcb helper (only a warning)
+# xcb helper (warning only)
 if python3 -c "from PyQt6.QtWidgets import QApplication" 2>/dev/null; then
   if dpkg -l libxcb-cursor0 >/dev/null 2>&1; then
     c_ok "libxcb-cursor0"
@@ -214,7 +222,12 @@ fi
 # ---------- 5. install files ----------
 c_section "5. Installing files"
 
-mkdir -p "$INSTALL_DIR"  { c_err "cannot create $INSTALL_DIR"; FAILED=$((FAILED+1)); }
+if mkdir -p "$INSTALL_DIR"; then
+  c_ok "directory $INSTALL_DIR"
+else
+  c_err "cannot create $INSTALL_DIR"
+  FAILED=$((FAILED+1))
+fi
 
 if install -m 755 "$SRC_DIR/$ROBOTCTL_NAME" "$INSTALL_DIR/$ROBOTCTL_NAME"; then
   c_ok "$INSTALL_DIR/$ROBOTCTL_NAME"
@@ -232,11 +245,15 @@ if [[ -f "$SRC_DIR/$DASHBOARD_NAME" ]]; then
   fi
 fi
 
-mkdir -p "$BIN_DIR"  { c_err "cannot create $BIN_DIR"; FAILED=$((FAILED+1)); }
-if ln -sf "$INSTALL_DIR/$ROBOTCTL_NAME" "$BIN_DIR/$ROBOTCTL_NAME"; then
-  c_ok "$BIN_DIR/$ROBOTCTL_NAME → $INSTALL_DIR/$ROBOTCTL_NAME"
+if mkdir -p "$BIN_DIR"; then
+  if ln -sf "$INSTALL_DIR/$ROBOTCTL_NAME" "$BIN_DIR/$ROBOTCTL_NAME"; then
+    c_ok "$BIN_DIR/$ROBOTCTL_NAME → $INSTALL_DIR/$ROBOTCTL_NAME"
+  else
+    c_err "failed to create symlink"
+    FAILED=$((FAILED+1))
+  fi
 else
-  c_err "failed to create symlink"
+  c_err "cannot create $BIN_DIR"
   FAILED=$((FAILED+1))
 fi
 
@@ -261,7 +278,12 @@ if [[ -e "$HOME/.local/bin/robotctl" ]]; then
   WARNINGS=$((WARNINGS+1))
 fi
 
+PATH_HAS_BIN=0
 if echo ":$PATH:" | grep -q ":$BIN_DIR:"; then
+  PATH_HAS_BIN=1
+fi
+
+if [[ "$PATH_HAS_BIN" -eq 1 ]]; then
   c_ok "$BIN_DIR is in PATH"
 else
   c_warn "$BIN_DIR is not in PATH"
@@ -273,15 +295,15 @@ fi
 c_section "Summary"
 
 if [[ $FAILED -gt 0 ]]; then
-  echo "  ❌ $FAILED error(s) — installation incomplete"
-  echo "     fix the errors above and re-run: sudo bash install.sh"
+  echo "  $FAILED error(s) — installation incomplete"
+  echo "  fix the errors above and re-run: sudo bash install.sh"
   exit 1
 fi
 
 if [[ $WARNINGS -gt 0 ]]; then
-  echo "  ⚠  installed with $WARNINGS warning(s) — review them above"
+  echo "  installed with $WARNINGS warning(s) — review them above"
 else
-  echo "  ✅ installed cleanly"
+  echo "  installed cleanly"
 fi
 
 echo ""
