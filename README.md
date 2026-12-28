@@ -9,7 +9,29 @@ URDF-driven launch file generation, and a searchable command reference.
 
 ---
 
+## Quick start
 
+```bash
+git clone https://github.com/hatamzadeh86/robotctl.git
+cd robotctl
+./install.sh
+robotctl --version
+python3 scripts/healthcheck.py
+robotctl dashboard
+```
+
+Or jump straight into a project:
+
+```bash
+mkdir ~/test_robot && cd ~/test_robot
+robotctl init test
+robotctl new-pkg math --type cpp
+robotctl new-node math math_node
+robotctl build
+robotctl run math_node --ros-args -p a:=7 -p b:=3
+```
+
+---
 
 ## Tested versions
 
