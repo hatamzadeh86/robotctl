@@ -1,0 +1,22 @@
+# Python
+pycache/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# ROS 2
+ws/
+build/
+install/
+log/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+*.swp
+*~
