@@ -21,12 +21,12 @@ URDF-driven launch file generation, and a searchable command reference.
 
 ## Compatibility
 
-| ROS 2   | Gazebo              | Status                    |
-|---------|---------------------|---------------------------|
-| Jazzy   | Harmonic            | tested                    |
-| Iron    | Garden              | expected to work          |
-| Rolling | Ionic               | expected to work          |
-| Humble  | Fortress (Ignition) | not supported             |
+| ROS 2   | Gazebo              | Status           |
+|---------|---------------------|------------------|
+| Jazzy   | Harmonic            | tested           |
+| Iron    | Garden              | expected to work |
+| Rolling | Ionic               | expected to work |
+| Humble  | Fortress (Ignition) | not supported    |
 
 ---
 
@@ -71,8 +71,14 @@ sudo apt install -y \
 
 ### 1.4 Python packages
 
-pip install --user PyQt6 pyyaml
+install.sh installs missing Python dependencies automatically via apt.
+If you want to do it yourself:
 
+sudo apt install -y python3-yaml python3-pyqt6
+
+
+> Note: on Ubuntu 24.04, pip install --user PyQt6 is blocked by
+> PEP 668 ("externally-managed-environment"). Use the apt packages above.
 
 ### 1.5 Graphics libs (only if the dashboard fails to start)
 
@@ -93,7 +99,7 @@ sudo apt install -y \
 
 ### Step 1 — Clone the repository
 
-git clone https://github.com/<your-user>/robotctl.git
+git clone https://github.com/hatamzadeh86/robotctl.git
 cd robotctl
 
 
@@ -107,10 +113,24 @@ packages, you can skip this step.
 ./install.sh
 
 
-This copies robotctl and dashboard_modern.py into
-/usr/local/lib/robotctl/, creates the /usr/local/bin/robotctl symlink,
-and prints a dependency report. After this step robotctl works from any
-terminal and any directory.
+What it does:
+
+- copies robotctl and dashboard_modern.py to /usr/local/lib/robotctl/
+- creates the /usr/local/bin/robotctl symlink
+- detects your OS (Ubuntu 24.04 recommended) and ROS 2 distro
+- auto-installs missing Python deps (pyyaml, pyqt6, libxcb-cursor0) via apt
+- warns if ~/.local/bin/robotctl exists and would shadow the new install
+- verifies the install by running robotctl --version
+
+Flags:
+
+| Flag          | Description                                       |
+|---------------|---------------------------------------------------|
+| --no-apt    | Skip automatic apt installs                       |
+| --uninstall | Remove /usr/local/lib/robotctl and the symlink  |
+| -h, --help  | Show help                                         |
+
+After this step robotctl works from any terminal and any directory.
 
 ### Step 4 — Verify the installation
 
@@ -127,7 +147,6 @@ python3 scripts/healthcheck.py
 The last line must read ALL CHECKS PASSED.
 
 ### Step 6 — First project (sanity run)
-
 mkdir ~/my_robot && cd ~/my_robot
 robotctl init my_robot
 robotctl new-pkg math --type cpp
@@ -153,6 +172,7 @@ robotctl dashboard
 
 
 ---
+
 ## 3. Commands
 
 | Command | Description |
@@ -233,23 +253,27 @@ export GZ_IP=127.0.0.1
 
 
 **robotctl: command not found after install.sh**
-Check that /usr/local/bin is in $PATH, then close and reopen the terminal.
-If an older copy exists at ~/.local/bin/robotctl, remove it:
+Check that /usr/local/bin is in $PATH, then close and reopen the
+terminal.
 
-rm -f ~/.local/bin/robotctl
+**robotctl: invalid choice: 'dashboard'**
+You have an older robotctl earlier in $PATH (usually
+~/.local/bin/robotctl). Check with which -a robotctl, then either:
+
+# option A — move the old one aside
+mv ~/.local/bin/robotctl ~/.local/bin/robotctl.old
 hash -r
 
+# option B — put /usr/local/bin first
+echo 'export PATH="/usr/local/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
 
-**Two robotctl binaries conflict**
-which -a robotctl will list all of them. Keep /usr/local/bin/robotctl
-and delete the rest.
 
 ---
 
 ## 7. Uninstall
 
-sudo rm -rf /usr/local/lib/robotctl
-sudo rm -f  /usr/local/bin/robotctl
+sudo bash install.sh --uninstall
 rm -rf ~/.config/robotctl
 
 
@@ -258,3 +282,4 @@ rm -rf ~/.config/robotctl
 ## 8. License
 
 MIT — see [LICENSE](LICENSE).
+
